@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forerunner for .NET</title>
+  <meta name="description" content="Forerunner for .NET is a small deterministic workflow engine for C# applications.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Forerunner for .NET home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" role="img">
+          <path d="M5 16h7m8 0h7M16 5v7m0 8v7" />
+          <circle cx="16" cy="16" r="4" />
+          <circle cx="5" cy="16" r="2.5" />
+          <circle cx="27" cy="16" r="2.5" />
+          <circle cx="16" cy="5" r="2.5" />
+          <circle cx="16" cy="27" r="2.5" />
+        </svg>
+      </span>
+      <span>Forerunner .NET</span>
+    </a>
+    <nav class="nav" aria-label="Primary navigation">
+      <a href="#model">Model</a>
+      <a href="#toml">TOML</a>
+      <a href="#examples">Examples</a>
+      <a href="#build">Build</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Deterministic workflow execution for C#</p>
+        <h1>Small workflow engine. Explicit graph. Native .NET API.</h1>
+        <p class="lead">
+          Forerunner for .NET executes typed workflow graphs using ordinary C#
+          nodes, records, dictionaries, and delegates. It keeps business logic in
+          code while allowing graph topology to be defined in objects or TOML.
+        </p>
+        <div class="hero-actions">
+          <a class="button primary" href="#quick-start">Quick Start</a>
+          <a class="button secondary" href="https://github.com/xgeoff/forerunner-dotnet">Repository</a>
+        </div>
+      </div>
+
+      <div class="hero-panel" aria-label="Workflow execution preview">
+        <div class="window-bar">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <pre><code>var result = new WorkflowEngine()
+    .Execute(workflow, new PolicyContext(score: 720));
+
+result.Fold(
+    completed =&gt; Issue(completed.Context),
+    failed =&gt; Review(failed.Violations),
+    fatal =&gt; Escalate(fatal.Error));</code></pre>
+      </div>
+    </section>
+
+    <section class="metrics" aria-label="Project facts">
+      <div>
+        <strong>net8.0</strong>
+        <span>library target</span>
+      </div>
+      <div>
+        <strong>2</strong>
+        <span>packages</span>
+      </div>
+      <div>
+        <strong>15</strong>
+        <span>xUnit tests</span>
+      </div>
+      <div>
+        <strong>0.1.0</strong>
+        <span>initial version</span>
+      </div>
+    </section>
+
+    <section id="quick-start" class="section split">
+      <div>
+        <p class="eyebrow">Quick Start</p>
+        <h2>Define a graph and execute it.</h2>
+        <p>
+          A workflow is a value definition. Nodes hold behavior. `Continue`
+          follows the default graph route. `Next` jumps to a specific node.
+        </p>
+      </div>
+      <pre><code>public sealed record IntContext(int Value);
+
+var workflow = FlowBuilder&lt;IntContext&gt;
+    .Start("addTen")
+    .Node("addTen", ctx =&gt;
+        NodeOutcome&lt;IntContext&gt;.ContinueWith(
+            ctx with { Value = ctx.Value + 10 }))
+    .Then("multiplyByTwo", ctx =&gt;
+        NodeOutcome&lt;IntContext&gt;.Stop(
+            ctx with { Value = ctx.Value * 2 }))
+    .Build();
+
+var result = new WorkflowEngine()
+    .Execute(workflow, new IntContext(5));</code></pre>
+    </section>
+
+    <section id="model" class="section">
+      <p class="eyebrow">Core Model</p>
+      <h2>The runtime is intentionally small.</h2>
+      <div class="feature-grid">
+        <article>
+          <h3>Context</h3>
+          <p>
+            `TContext` is any type you define. Records work especially well
+            because each node can return an updated immutable copy.
+          </p>
+        </article>
+        <article>
+          <h3>Workflow</h3>
+          <p>
+            `Workflow&lt;TContext&gt;` contains the start node, node map, and
+            `ContinueTo` routing table.
+          </p>
+        </article>
+        <article>
+          <h3>Node</h3>
+          <p>
+            `INode&lt;TContext&gt;` is executable behavior. Use classes for reusable
+            rules or `Node.From(...)` for delegate-based nodes.
+          </p>
+        </article>
+        <article>
+          <h3>NodeOutcome</h3>
+          <p>
+            Outcomes explicitly control routing: `ContinueWith`, `Next`, `Stop`,
+            and `Fatal`.
+          </p>
+        </article>
+        <article>
+          <h3>Violations</h3>
+          <p>
+            Warnings and errors accumulate during execution. Error violations can
+            stop execution when fail-fast is enabled.
+          </p>
+        </article>
+        <article>
+          <h3>WorkflowEngine</h3>
+          <p>
+            The engine is stateless and can execute any compatible workflow.
+            It is not bound to a single graph.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section split">
+      <div>
+        <p class="eyebrow">Result Handling</p>
+        <h2>Results are explicit.</h2>
+        <p>
+          `ExecutionResult&lt;TContext&gt;` returns completed, validation-failed,
+          or fatal execution state. Pattern matching and `Fold` are both
+          supported.
+        </p>
+      </div>
+      <pre><code>switch (result)
+{
+    case ExecutionResult&lt;PolicyContext&gt;.CompletedResult completed:
+        Console.WriteLine(completed.Context);
+        break;
+
+    case ExecutionResult&lt;PolicyContext&gt;.ValidationFailedResult failed:
+        Console.WriteLine(failed.Violations.Count);
+        break;
+
+    case ExecutionResult&lt;PolicyContext&gt;.FatalResult fatal:
+        Console.WriteLine(fatal.Error.Message);
+        break;
+}</code></pre>
+    </section>
+
+    <section id="toml" class="section split reverse">
+      <div>
+        <p class="eyebrow">TOML Workflows</p>
+        <h2>Topology in TOML. Behavior in C#.</h2>
+        <p>
+          `Forerunner.Toml` parses workflow files, validates graph references,
+          and creates typed workflows from a handler registry. The TOML file
+          names nodes and routes. C# handlers perform the work.
+        </p>
+        <ul class="clean-list">
+          <li>`workflow` names the graph.</li>
+          <li>`start` identifies the first node.</li>
+          <li>`[nodes.*]` describes node metadata.</li>
+          <li>`[continue]` defines default routing.</li>
+          <li>`[routes.*.*]` documents dynamic route targets.</li>
+        </ul>
+      </div>
+      <pre><code>workflow = "Underwriting"
+start = "underwrite"
+
+[nodes.underwrite]
+label = "Underwrite"
+handler = "UnderwritePolicy"
+
+[nodes.price]
+label = "Price"
+handler = "PricePolicy"
+
+[nodes.issue]
+type = "end"
+
+[continue]
+underwrite = "price"
+price = "issue"</code></pre>
+    </section>
+
+    <section class="section split">
+      <div>
+        <p class="eyebrow">Handler Registry</p>
+        <h2>Load TOML into a typed workflow.</h2>
+        <p>
+          TOML cannot contain C# behavior. The loader uses handler names to bind
+          TOML nodes to `INode&lt;TContext&gt;` implementations.
+        </p>
+      </div>
+      <pre><code>var handlers = new Dictionary&lt;string, INode&lt;PolicyContext&gt;&gt;
+{
+    ["UnderwritePolicy"] = new UnderwritePolicyRule(),
+    ["PricePolicy"] = Node.From&lt;PolicyContext&gt;(ctx =&gt;
+        NodeOutcome&lt;PolicyContext&gt;.ContinueWith(ctx))
+};
+
+var workflow = TomlWorkflowLoader.Load(text, handlers);
+var result = new WorkflowEngine().Execute(workflow, context);</code></pre>
+    </section>
+
+    <section id="examples" class="section">
+      <p class="eyebrow">Examples</p>
+      <h2>Common workflow shapes.</h2>
+      <div class="example-stack">
+        <article>
+          <h3>Linear transformation</h3>
+          <p>Add 10, multiply by 2, then stop. This validates immutable context propagation and default routing.</p>
+          <code>addTen -> multiplyByTwo</code>
+        </article>
+        <article>
+          <h3>Branching validation</h3>
+          <p>Use `NodeOutcome.Next(...)` when the node chooses the next step at runtime.</p>
+          <code>underwrite -> price | manualReview</code>
+        </article>
+        <article>
+          <h3>Validation accumulation</h3>
+          <p>Warnings and errors can be collected across nodes, or errors can stop execution in fail-fast mode.</p>
+          <code>step1(WARNING) -> step2(ERROR) -> step3</code>
+        </article>
+      </div>
+    </section>
+
+    <section class="section split reverse">
+      <div>
+        <p class="eyebrow">Configuration</p>
+        <h2>Fail fast and loop protection.</h2>
+        <p>
+          `EngineConfig` controls execution policy without changing workflow
+          definitions or node behavior.
+        </p>
+      </div>
+      <pre><code>var engine = new WorkflowEngine(
+    new EngineConfig(
+        FailFastOnError: true,
+        MaxSteps: 1_000));</code></pre>
+    </section>
+
+    <section class="section">
+      <p class="eyebrow">Thread Safety</p>
+      <h2>Designed for concurrent execution.</h2>
+      <div class="feature-grid compact">
+        <article>
+          <h3>Immutable Definitions</h3>
+          <p>Workflow definitions are immutable after construction.</p>
+        </article>
+        <article>
+          <h3>Stateless Engine</h3>
+          <p>`WorkflowEngine.Execute(...)` uses method-local state only.</p>
+        </article>
+        <article>
+          <h3>Per-Run Context</h3>
+          <p>Use a new context object for each execution.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="build" class="section terminal">
+      <p class="eyebrow">Build</p>
+      <h2>Validate the repo locally.</h2>
+      <pre><code>dotnet build
+dotnet test
+dotnet pack --configuration Release</code></pre>
+      <p>
+        The packages target `net8.0`. The local test project currently targets
+        `net10.0` because the development machine has the .NET 10 runtime
+        installed.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Forerunner for .NET</span>
+    <span>MIT License</span>
+    <a href="https://github.com/xgeoff/forerunner-dotnet">GitHub</a>
+  </footer>
+</body>
+</html>
