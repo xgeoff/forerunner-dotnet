@@ -27,8 +27,7 @@ forerunner-dotnet/
 `Forerunner.Toml` contains TOML parsing, graph validation, and loading from a
 handler registry into a typed `Workflow<TContext>`.
 
-The test project is a dependency-free console runner so the initial port does
-not require external test packages.
+The test project uses xUnit.
 
 ## Quick Example
 
@@ -143,7 +142,8 @@ confirm that referenced targets exist without moving business logic into TOML.
 
 ```bash
 dotnet build
-dotnet run --project tests/Forerunner.Core.Tests
+dotnet test
+dotnet pack --configuration Release
 ```
 
 ## Scope
